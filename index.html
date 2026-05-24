@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Casino Tower</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{background:#0a0014;color:#fff;font-family:'Courier New',monospace;overflow:hidden;height:100vh;touch-action:manipulation;user-select:none}
+        #hud{position:fixed;top:0;left:0;right:0;background:rgba(10,0,20,0.95);padding:10px;display:flex;justify-content:space-around;z-index:100;border-bottom:2px solid #f0f;font-size:13px;font-weight:bold}
+        #tower{height:100vh;overflow-y:scroll;scroll-snap-type:y mandatory;padding-top:50px}
+        .floor{min-height:100vh;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 15px 40px;border-bottom:1px solid rgba(255,0,255,0.1);position:relative}
+        .shop{border:2px solid #ff0;background:linear-gradient(135deg,#0a0014,#1a0030,#0a0014)}
+        .floor-num{color:#0ff;font-size:11px;letter-spacing:2px}
+        .floor-type{font-size:20px;font-weight:bold;margin:5px 0}
+        .game-area{width:100%;max-width:380px;text-align:center}
+        .notif{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:200;font-size:17px;font-weight:bold;pointer-events:none;opacity:0;text-align:center;white-space:nowrap}
+        .notif.show{opacity:1;animation:floatUp 2s forwards}
+        .notif.win{color:#0f0}.notif.lose{color:#f44}.notif.info{color:#ff0}
+        @keyframes floatUp{0%{opacity:1;transform:translateX(-50%) translateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-50px)}}
+        .slots{display:flex;gap:8px;justify-content:center;margin:15px 0}
+        .reel{width:65px;height:140px;background:#1a0a2e;border:2px solid #f0f;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:32px}
+        .reel.spin{animation:spin 0.15s linear infinite}
+        @keyframes spin{0%,100%{transform:translateY(-15px)}50%{transform:translateY(15px)}}
+        .cards{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0;min-height:75px}
+        .card{width:48px;height:68px;background:#fff;color:#000;border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:bold;font-size:12px;border:2px solid #333;animation:cardIn 0.3s}
+        .card.red{color:#c00}
+        @keyframes cardIn{from{opacity:0;transform:translateY(-20px) rotateY(180deg)}to{opacity:1;transform:translateY(0) rotateY(0)}}
+        .plinko-board{position:relative;width:280px;height:300px;background:#1a0a2e;border:2px solid #f0f;border-radius:10px;margin:15px auto;overflow:hidden}
+        .peg{position:absolute;width:7px;height:7px;background:#0ff;border-radius:50%;transform:translate(-50%,-50%)}
+        .pball{position:absolute;width:12px;height:12px;background:#ff0;border-radius:50%;transform:translate(-50%,-50%);z-index:10;box-shadow:0 0 10px #ff0}
+        .slot-marker{position:absolute;bottom:0;width:31px;height:30px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:bold;border-top:2px solid rgba(255,255,255,0.3)}
+        .mgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:15px auto;max-width:240px}
+        .mcell{aspect-ratio:1;background:#1a0a2e;border:2px solid #0ff;border-radius:7px;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+        .mcell:active{transform:scale(0.9)}.mcell.rev{background:#030;border-color:#0f0}.mcell.bomb{background:#300;border-color:#f00}
+        .coin{font-size:60px;margin:15px 0}.coin.flip{animation:flipCoin 0.15s infinite}
+        @keyframes flipCoin{0%,100%{transform:rotateY(0)}50%{transform:rotateY(180deg)}}
+        button{padding:10px 16px;margin:3px;background:#1a0a2e;color:#fff;border:2px solid #0ff;border-radius:8px;font-size:13px;cursor:pointer;font-family:'Courier New',monospace}
+        button:active{transform:scale(0.93);background:#0ff;color:#000}
+        button:disabled{opacity:0.35;pointer-events:none}
+        .active-btn{background:#0ff;color:#000}
+        .bet-row{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0}
+        .bet{color:#ff0;font-weight:bold;min-width:80px;text-align:center;font-size:15px}
+        .score{color:#0ff;font-weight:bold;font-size:15px;margin:4px 0}
+        .scroll{position:absolute;bottom:12px;font-size:18px;color:rgba(255,255,255,0.25);animation:bounce 1.2s infinite}
+        @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+        .shop-item{background:#1a0a2e;border:2px solid rgba(255,255,0,0.3);border-radius:10px;padding:10px;margin:6px 0;cursor:pointer;text-align:left}
+        .shop-item:active{transform:scale(0.97)}.shop-item.owned{border-color:#0f0;opacity:0.5;cursor:default}
+        .si-name{font-size:14px;font-weight:bold;color:#ff0}.si-desc{font-size:11px;color:#bbb;margin:3px 0}.si-cost{font-size:12px;color:#0ff}
+        .gameover{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:rgba(200,0,0,0.9);padding:10px 20px;border-radius:10px;z-index:150;font-weight:bold;font-size:13px;animation:slideUp 0.4s}
+        @keyframes slideUp{from{transform:translateX(-50%) translateY(80px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+        .gameover button{background:#fff;color:#000;border:none;margin-left:6px}
+        .perk-tag{display:inline-block;background:rgba(255,255,0,0.2);border:1px solid #ff0;border-radius:10px;padding:1px 6px;font-size:10px;color:#ff0;margin:1px}
+    </style>
+</head>
+<body>
+<div id="hud">
+    <span>🪙 <b id="cv">100</b></span>
+    <span>🔥 <b id="sv">0</b></span>
+    <span>🏢 <b id="fv">1</b></span>
+    <span>🏆 <b id="mv">1</b></span>
+</div>
+<div id="notif" class="notif"></div>
+<div id="tower"></div>
+
+<script>
+var coins=100;
+var streak=0;
+var floor=1;
+var maxFloor=1;
+var bet=10;
+var over=false;
+var purchased=[];
+var active=[];
+var floorData={};
+var coinGuess={};
+
+var GAMES=['slots','blackjack','plinko','mines','coinflip'];
+var SYM=['🍒','💎','7️⃣','⭐','🔔','🍀'];
+var SUITS=['♠','♥','♦','♣'];
+var VALS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+
+var PERKS=[
+    {id:'lucky',name:'🍀 Lucky',desc:'Better odds',cost:25},
+    {id:'magnet',name:'🧲 Magnet',desc:'+25% wins',cost:38},
+    {id:'shield',name:'🛡️ Shield',desc:'Save streak 1x',cost:30},
+    {id:'double',name:'⚡ Double',desc:'30% 2x win',cost:50},
+    {id:'midas',name:'👑 Midas',desc:'+50% wins',cost:100},
+    {id:'insurance',name:'🔰 Insurance',desc:'Reduce all losses by 40%',cost:40},
+    {id:'jackpot',name:'🎰 Jackpot',desc:'5% 5x win',cost:75},
+    {id:'streakm',name:'📈 Streak+',desc:'Streak +10%',cost:60},
+    {id:'revive',name:'💖 Revive',desc:'+50 coins on death',cost:65}
+];
+
+function byId(id){return document.getElementById(id);}
+
+function updateHUD(){
+    byId('cv').textContent=coins;
+    byId('sv').textContent=streak+'x';
+    byId('fv').textContent=floor;
+    byId('mv').textContent=maxFloor;
+    var bets=document.getElementsByClassName('bet');
+    for(var i=0;i<bets.length;i++) bets[i].textContent='Bet: '+bet+' 🪙';
+}
+
+function notify(type,msg){
+    var e=byId('notif');
+    e.textContent=msg;
+    e.className='notif '+type+' show';
+    setTimeout(function(){e.className='notif';},2000);
+}
+
+function checkGameOver(){
+    if(coins<=0&&!over){
+        if(active.indexOf('revive')>=0){
+            active.splice(active.indexOf('revive'),1);
+            coins=50;over=false;updateHUD();
+            notify('info','💖 Revived! +50 coins');return;
+        }
+        over=true;coins=0;updateHUD();notify('lose','GAME OVER!');
+        var old=document.getElementById('go');if(old)old.remove();
+        var b=document.createElement('div');b.className='gameover';b.id='go';
+        b.innerHTML='GAME OVER | Floor '+maxFloor+' <button onclick="restartGame()">Restart</button>';
+        document.body.appendChild(b);
+    }
+}
+
+function changeBet(a){
+    if(over)return;
+    bet=Math.max(5,Math.min(50,bet+a));
+    if(bet>coins)bet=coins;
+    updateHUD();
+}
+
+function doWin(amt){
+    var p=amt;
+    if(active.indexOf('streakm')>=0)p=Math.floor(p*(1+streak*0.1));
+    if(active.indexOf('magnet')>=0)p=Math.floor(p*1.25);
+    if(active.indexOf('midas')>=0)p=Math.floor(p*1.5);
+    if(active.indexOf('double')>=0&&Math.random()<0.3){p*=2;notify('win','⚡ DOUBLE!');}
+    if(active.indexOf('jackpot')>=0&&Math.random()<0.05){p*=5;notify('win','🎰 JACKPOT!');}
+    if(active.indexOf('lucky')>=0&&Math.random()<0.1)p=Math.floor(p*1.3);
+    coins+=p;streak++;updateHUD();notify('win','+'+p+' 🪙');
+}
+
+function doLose(amt){
+    // Insurance: permanently reduces all losses by 40%
+    if(active.indexOf('insurance')>=0&&amt){
+        var reducedLoss=Math.floor(amt*0.6);
+        var saved=amt-reducedLoss;
+        coins-=reducedLoss;
+        notify('lose','Lost '+reducedLoss+' (🔰 saved '+saved+')');
+    }else{
+        coins-=amt;
+        notify('lose','Lost '+amt+' 🪙');
+    }
+    
+    // Shield saves streak but you still lose coins
+    if(active.indexOf('shield')>=0){
+        active.splice(active.indexOf('shield'),1);
+        updateHUD();notify('info','🛡️ Shield saved streak!');
+        checkGameOver();
+        return;
+    }
+    
+    streak=0;updateHUD();checkGameOver();
+}
+
+function buildGameHTML(f,gt){
+    if(gt==='slots'){
+        return '<div class="slots"><div class="reel" id="r0-'+f+'">🍒</div><div class="reel" id="r1-'+f+'">💎</div><div class="reel" id="r2-'+f+'">7️⃣</div></div><div class="bet-row"><button onclick="changeBet(-5)">-5</button><span class="bet">Bet: '+bet+' 🪙</span><button onclick="changeBet(5)">+5</button></div><button onclick="playSlots('+f+')">SPIN!</button>';
+    }
+    if(gt==='blackjack'){
+        return '<div class="score">Dealer: <span id="ds-'+f+'">?</span></div><div class="cards" id="dc-'+f+'"></div><div class="score">You: <span id="ps-'+f+'">0</span></div><div class="cards" id="pc-'+f+'"></div><div class="bet-row" id="bjbet-'+f+'"><button onclick="changeBet(-5)">-5</button><span class="bet">Bet: '+bet+' 🪙</span><button onclick="changeBet(5)">+5</button></div><div id="bjctrl-'+f+'"><button onclick="startBJ('+f+')">DEAL</button></div>';
+    }
+    if(gt==='plinko'){
+        return '<div class="plinko-board" id="pb-'+f+'"></div><div class="bet-row"><button onclick="changeBet(-5)">-5</button><span class="bet">Bet: '+bet+' 🪙</span><button onclick="changeBet(5)">+5</button></div><button onclick="dropP('+f+')">DROP</button>';
+    }
+    if(gt==='mines'){
+        return '<div class="mgrid" id="mg-'+f+'"></div><div class="bet-row"><button onclick="changeBet(-5)">-5</button><span class="bet">Bet: '+bet+' 🪙</span><button onclick="changeBet(5)">+5</button></div><button id="co-'+f+'" onclick="cashM('+f+')" disabled>CASH OUT</button>';
+    }
+    if(gt==='coinflip'){
+        return '<div class="coin" id="coin-'+f+'">🪙</div><div class="bet-row"><button id="hbtn-'+f+'" class="active-btn" onclick="setCG(\'heads\','+f+')">HEADS</button><button id="tbtn-'+f+'" onclick="setCG(\'tails\','+f+')">TAILS</button></div><div class="bet-row"><button onclick="changeBet(-5)">-5</button><span class="bet">Bet: '+bet+' 🪙</span><button onclick="changeBet(5)">+5</button></div><button onclick="playCoin('+f+')">FLIP!</button>';
+    }
+    return '';
+}
+
+function addFloor(n){
+    var c=byId('tower');
+    var fl=document.createElement('div');
+    fl.className='floor';
+    fl.id='floor-'+n;
+
+    if(n%4===0&&n>0){
+        fl.classList.add('shop');
+        var avail=[];
+        for(var i=0;i<PERKS.length;i++){
+            if(purchased.indexOf(PERKS[i].id)<0)avail.push(PERKS[i]);
+        }
+        avail.sort(function(){return Math.random()-0.5;});
+        avail=avail.slice(0,4);
+        var items='';
+        for(var j=0;j<avail.length;j++){
+            var p=avail[j];
+            items+='<div class="shop-item" onclick="buyPerk(\''+p.id+'\')"><div class="si-name">'+p.name+'</div><div class="si-desc">'+p.desc+'</div><div class="si-cost">💰 '+p.cost+' coins</div></div>';
+        }
+        if(avail.length===0)items='<p style="text-align:center;">All perks purchased!</p>';
+        fl.innerHTML='<div class="floor-num">FLOOR '+n+'</div><div class="floor-type" style="color:#ff0;">🏪 PERK SHOP</div><div style="max-width:380px;width:100%;text-align:center;"><h2 style="color:#ff0;margin-bottom:8px;">50% OFF!</h2><div style="display:flex;flex-direction:column;gap:6px;">'+items+'</div><button onclick="nextFloor()" style="margin-top:10px;">Skip Shop ▶</button></div><div class="scroll">▼</div>';
+    }else{
+        var gt=GAMES[Math.floor(Math.random()*GAMES.length)];
+        floorData[n]={type:gt};
+        fl.innerHTML='<div class="floor-num">FLOOR '+n+'</div><div class="floor-type" style="color:#f0f;">'+gt.toUpperCase()+'</div><div class="game-area">'+buildGameHTML(n,gt)+'<button onclick="nextFloor()" style="margin-top:10px;font-size:11px;">Next Floor ▶</button></div><div class="scroll">▼</div>';
+    }
+    c.appendChild(fl);
+    var gt2=floorData[n]?floorData[n].type:null;
+    if(gt2==='mines')setTimeout(function(){initMines(n);},300);
+    if(gt2==='plinko')setTimeout(function(){initPlinko(n);},300);
+    setTimeout(function(){fl.scrollIntoView({behavior:'smooth'});},150);
+}
+
+function nextFloor(){
+    if(over)return;
+    floor++;maxFloor=Math.max(maxFloor,floor);
+    updateHUD();addFloor(floor);
+}
+
+// Slots
+function playSlots(f){
+    if(over||coins<bet)return;
+    var amt=bet;
+    coins-=amt;updateHUD();
+    if(coins<0){checkGameOver();return;}
+    var ids=['r0','r1','r2'];
+    for(var i=0;i<ids.length;i++){var e=byId(ids[i]+'-'+f);if(e)e.classList.add('spin');}
+    setTimeout(function(){
+        for(var i=0;i<ids.length;i++){var e=byId(ids[i]+'-'+f);if(e)e.classList.remove('spin');}
+        var res=[SYM[Math.floor(Math.random()*SYM.length)],SYM[Math.floor(Math.random()*SYM.length)],SYM[Math.floor(Math.random()*SYM.length)]];
+        for(var i=0;i<ids.length;i++){var e=byId(ids[i]+'-'+f);if(e)e.textContent=res[i];}
+        if(res[0]===res[1]&&res[1]===res[2])doWin(amt*10);
+        else if(res[0]===res[1]||res[1]===res[2]||res[0]===res[2])doWin(amt*2);
+        else doLose(amt);
+    },1800);
+}
+
+// Blackjack
+function getDeck(){
+    var d=[];
+    for(var s=0;s<SUITS.length;s++){
+        for(var v=0;v<VALS.length;v++){
+            var n=parseInt(VALS[v]);
+            if(VALS[v]==='A')n=11;
+            if(VALS[v]==='J'||VALS[v]==='Q'||VALS[v]==='K')n=10;
+            d.push({suit:SUITS[s],val:VALS[v],num:n,red:SUITS[s]==='♥'||SUITS[s]==='♦'});
+        }
+    }
+    d.sort(function(){return Math.random()-0.5;});
+    return d;
+}
+function calcScore(cards){var s=0,a=0;for(var i=0;i<cards.length;i++){s+=cards[i].num;if(cards[i].val==='A')a++;}while(s>21&&a>0){s-=10;a--;}return s;}
+function renderCards(id,cards){var e=byId(id);if(!e)return;var h='';for(var i=0;i<cards.length;i++){h+='<div class="card'+(cards[i].red?' red':'')+'">'+cards[i].val+'<br>'+cards[i].suit+'</div>';}e.innerHTML=h;}
+function startBJ(f){
+    if(over||coins<bet)return;
+    var amt=bet;coins-=amt;updateHUD();
+    if(coins<0){checkGameOver();return;}
+    var deck=getDeck();var pc=[deck[0],deck[1]];var dc=[deck[2],deck[3]];
+    floorData[f]={type:'bj',deck:deck.slice(4),pc:pc,dc:dc,started:true,amt:amt};
+    renderCards('pc-'+f,pc);renderCards('dc-'+f,[dc[0]]);
+    byId('ps-'+f).textContent=calcScore(pc);byId('ds-'+f).textContent='?';
+    byId('bjctrl-'+f).innerHTML='<button onclick="hitBJ('+f+')">HIT</button><button onclick="standBJ('+f+')">STAND</button>';
+    byId('bjbet-'+f).style.display='none';
+    if(calcScore(pc)===21)standBJ(f);
+}
+function hitBJ(f){var d=floorData[f];if(!d||!d.started)return;var c=d.deck.pop();d.pc.push(c);renderCards('pc-'+f,d.pc);var s=calcScore(d.pc);byId('ps-'+f).textContent=s;if(s>21)endBJ(f,'lose');else if(s===21)standBJ(f);}
+function standBJ(f){var d=floorData[f];if(!d||!d.started)return;var ds=calcScore(d.dc);while(ds<17&&d.deck.length>0){d.dc.push(d.deck.pop());ds=calcScore(d.dc);}renderCards('dc-'+f,d.dc);byId('ds-'+f).textContent=ds;var ps=calcScore(d.pc);if(ds>21||ps>ds)endBJ(f,'win');else if(ps===ds){coins+=d.amt;updateHUD();notify('win','Push!');endBJ(f,'push');}else endBJ(f,'lose');}
+function endBJ(f,r){var d=floorData[f];if(d)d.started=false;byId('bjctrl-'+f).innerHTML='<button onclick="startBJ('+f+')">DEAL AGAIN</button>';byId('bjbet-'+f).style.display='flex';if(r==='win')doWin(floorData[f].amt*2);else if(r==='lose')doLose(floorData[f].amt);}
+
+// Plinko
+function initPlinko(f){
+    var b=byId('pb-'+f);if(!b)return;
+    var bw=280,bh=300,rows=8,cols=9;
+    var sx=bw/(cols+1),sy=(bh-50)/(rows+1);
+    var pay=[8,4,2,1,0.5,1,2,4,9];
+    b.innerHTML='';
+    for(var r=0;r<rows;r++){var pr=r<4?cols:cols-(r-3);for(var c=0;c<pr;c++){var peg=document.createElement('div');peg.className='peg';peg.style.left=(r<4?sx*(c+1):sx*(c+1.5))+'px';peg.style.top=(sy*(r+1)+8)+'px';b.appendChild(peg);}}
+    for(var i=0;i<cols;i++){var sl=document.createElement('div');sl.className='slot-marker';sl.style.left=(sx*(i+1)-15)+'px';sl.style.bottom='0';sl.style.color=pay[i]>=4?'#f0f':pay[i]>=2?'#0f0':'#ff0';sl.textContent=pay[i]+'x';b.appendChild(sl);}
+    floorData[f]={type:'plinko',pay:pay,sx:sx,bw:bw,bh:bh};
+}
+function dropP(f){
+    if(over||coins<bet)return;var d=floorData[f];if(!d||d.type!=='plinko')return;
+    var amt=bet;coins-=amt;updateHUD();if(coins<0){checkGameOver();return;}
+    var b=byId('pb-'+f);if(!b)return;var old=b.querySelector('.pball');if(old)old.remove();
+    var ball=document.createElement('div');ball.className='pball';ball.style.left=(d.bw/2)+'px';ball.style.top='8px';b.appendChild(ball);
+    var cx=d.bw/2,cy=8,step=0,steps=25;
+    var iv=setInterval(function(){
+        if(step>=steps){clearInterval(iv);var sw=d.bw/9;var idx=Math.min(8,Math.max(0,Math.floor(cx/sw)));var mult=d.pay[idx];if(mult>=2)doWin(Math.floor(amt*mult));else if(mult>=1){coins+=amt;updateHUD();notify('win','Push!');}else doLose(amt);return;}
+        cy+=(d.bh-30)/steps;cx+=(Math.random()-0.5)*35;cx=Math.max(10,Math.min(d.bw-10,cx));ball.style.left=cx+'px';ball.style.top=cy+'px';step++;
+    },50);
+}
+
+// Mines
+function initMines(f){
+    var g=byId('mg-'+f);if(!g)return;
+    var bc=Math.floor(Math.random()*3)+3;var bombs=[];
+    while(bombs.length<bc){var r=Math.floor(Math.random()*25);if(bombs.indexOf(r)<0)bombs.push(r);}
+    floorData[f]={type:'mines',bombs:bombs,rev:[],paid:false,done:false};
+    var cb=byId('co-'+f);if(cb)cb.disabled=true;g.innerHTML='';
+    for(var i=0;i<25;i++){var cell=document.createElement('div');cell.className='mcell';cell.textContent='?';cell.setAttribute('data-idx',i);cell.setAttribute('data-floor',f);cell.onclick=function(){var idx=parseInt(this.getAttribute('data-idx'));var flr=parseInt(this.getAttribute('data-floor'));revealMine(idx,flr);};g.appendChild(cell);}
+}
+function revealMine(i,f){
+    if(over)return;var d=floorData[f];if(!d||d.type!=='mines'||d.done||d.rev.indexOf(i)>=0)return;
+    if(!d.paid){if(coins<bet)return;coins-=bet;d.paid=true;updateHUD();if(coins<0){checkGameOver();return;}}
+    var g=byId('mg-'+f);var cells=g?g.children:[];
+    if(d.bombs.indexOf(i)>=0){if(cells[i]){cells[i].classList.add('bomb');cells[i].textContent='💣';}for(var j=0;j<d.bombs.length;j++){if(cells[d.bombs[j]]){cells[d.bombs[j]].textContent='💣';cells[d.bombs[j]].classList.add('bomb');}}d.done=true;doLose(bet);return;}
+    if(cells[i]){cells[i].classList.add('rev');cells[i].textContent='💎';}d.rev.push(i);
+    var cb=byId('co-'+f);if(cb)cb.disabled=false;
+    if(d.rev.length===25-d.bombs.length){doWin(bet*5);d.done=true;}
+}
+function cashM(f){var d=floorData[f];if(!d||d.rev.length===0||over||d.done)return;var mult=1+(d.rev.length*0.3);doWin(Math.floor(bet*mult));d.done=true;}
+
+// Coin Flip
+function setCG(g,f){coinGuess[f]=g;var hb=byId('hbtn-'+f),tb=byId('tbtn-'+f);if(hb&&tb){hb.className=g==='heads'?'active-btn':'';tb.className=g==='tails'?'active-btn':'';}}
+function playCoin(f){
+    if(over||coins<bet)return;var amt=bet;coins-=amt;updateHUD();if(coins<0){checkGameOver();return;}
+    var coinEl=byId('coin-'+f);if(coinEl)coinEl.classList.add('flip');var g=coinGuess[f]||'heads';
+    setTimeout(function(){if(coinEl)coinEl.classList.remove('flip');var h=Math.random()>0.5;if(coinEl)coinEl.textContent=h?'👤':'🦅';if((g==='heads'&&h)||(g==='tails'&&!h))doWin(amt*2);else doLose(amt);},1500);
+}
+
+// Shop
+function buyPerk(pid){
+    if(over||purchased.indexOf(pid)>=0)return;
+    var p=null;for(var i=0;i<PERKS.length;i++){if(PERKS[i].id===pid){p=PERKS[i];break;}}
+    if(!p||coins<p.cost){notify('lose','Not enough coins!');return;}
+    coins-=p.cost;purchased.push(pid);active.push(pid);
+    updateHUD();notify('info','Bought '+p.name+'!');
+    checkGameOver();
+}
+
+// Restart
+function restartGame(){
+    coins=100;streak=0;floor=1;maxFloor=1;bet=10;over=false;
+    purchased=[];active=[];floorData={};coinGuess={};
+    var old=document.getElementById('go');if(old)old.remove();
+    byId('tower').innerHTML='';byId('notif').className='notif';
+    updateHUD();addFloor(1);
+}
+
+// Init
+updateHUD();addFloor(1);
+</script>
+</body>
+</html>
